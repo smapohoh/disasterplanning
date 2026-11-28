@@ -19,7 +19,7 @@ import { type Incident, type Report, type Safety, safetyText, timeLabel } from '
 import { LayoutDashboard, Wifi, WifiOff, AlertTriangle, ArrowUpRight, BellRing, Bell } from 'lucide-react'
 
 type Member=PlanMember
-type Plan={leaderId:string;meeting:string;address:string;backup:string;offline:string;members:Member[];revision:number}
+type Plan={thirdPromise?:{meeting:string;address:string;meetingMode?:'home'|'custom';meetingPoint?:import('./meeting-location').MeetingPoint};secondPromise?:{meeting:string;address:string;meetingMode?:'home'|'custom';meetingPoint?:import('./meeting-location').MeetingPoint};meetingMode?:'home'|'custom';meetingPoint?:import('./meeting-location').MeetingPoint;leaderId:string;meeting:string;address:string;backup:string;offline:string;members:Member[];revision:number}
 type Reminder={id:string;from:string;to:string;revision:number;createdAt:string;completedAt?:string}
 export type Saved={plan:Plan;confirmed:Record<string,number>;phase:'ready'|'moving'|'arrived';identity:string;incident?:Incident;reports?:Record<string,Report>;reminders?:Reminder[];reviewedAt?:Record<string,string>}
 const initial:Saved={plan:{leaderId:'me',meeting:'서울숲 (예시)',address:'지도에 표시한 예시 만남 위치',backup:'동네 도서관 앞',offline:'연락이 안 되면 첫 만남 장소로 가고, 접근할 수 없으면 대체 장소 확인',revision:1,members:[{id:'me',name:'나',place:'회사',action:'회사에서 약속 장소로 이동한다',need:'걸어서 이동할 수 있는 경로 확인'},{id:'mom',name:'엄마',place:'집',action:'집에서 기다린다',need:'계단 이동이 어려울 때 도움 요청'},{id:'bro',name:'동생',place:'학교',action:'',need:'학교의 인솔 안내를 먼저 확인'}]},confirmed:{},phase:'ready',identity:'me'}

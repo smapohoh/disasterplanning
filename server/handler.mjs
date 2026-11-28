@@ -1,6 +1,7 @@
 import {randomBytes,randomUUID,scryptSync,timingSafeEqual,createHash} from 'node:crypto'
 import {usesSupabase,supabaseUser} from './supabase-auth.mjs'
 import {prepareImport} from './import-plan.mjs'
+import {searchPlaces,reversePlace} from './places.mjs'
 import {db,initialize,withDatabase} from './database.mjs'
 const hash=s=>createHash('sha256').update(s).digest('hex')
 const token=()=>randomBytes(32).toString('base64url')
@@ -34,6 +35,8 @@ async function handle(req,res){res.setHeader('Cache-Control','no-store');res.set
  }
  if(path[1]==='invites'&&path[2]&&method==='GET'){const {g}=await inviteFor(path[2]);return send({name:g.name,count:g.document.plan.members.length,leaderName:g.document.plan.members.find(m=>m.id===g.document.plan.leaderId)?.name})}
  const u=await user(req)
+ if(path[1]==='places'&&path[2]==='reverse'&&method==='GET')return send({place:await reversePlace(url.searchParams.get('lat'),url.searchParams.get('lon'))})
+ if(path[1]==='places'&&method==='GET')return send({places:await searchPlaces(url.searchParams.get('q'))})
  if(path[1]==='me')return send({user:u})
  if(path[1]==='logout'&&method==='POST'){const raw=req.headers.cookie?.match(/(?:^|;\s*)moida_session=([^;]+)/)?.[1];if(raw)(await db.prepare('DELETE FROM sessions WHERE token=?').run(hash(raw)));res.setHeader('Set-Cookie',`moida_session=; HttpOnly; SameSite=Lax; ${process.env.VERCEL?'Secure; ':''}Path=/api; Max-Age=0`);return send({ok:true})}
  if(path[1]==='groups'&&!path[2]){
@@ -61,6 +64,8 @@ async function handle(req,res){res.setHeader('Cache-Control','no-store');res.set
    const next=b.document,prev=g.document
    if(!next?.plan||!Array.isArray(next.plan.members)||!next.plan.members.length||new Set(next.plan.members.map(m=>m.id)).size!==next.plan.members.length||next.plan.members.some(m=>!prev.plan.members.some(p=>p.id===m.id)))fail(400,'멤버는 초대 링크로 추가해 주세요.')
    if(next.plan.members.some(m=>!clean(m.name,20)||!clean(m.place,40))||!next.plan.members.some(m=>m.id===next.plan.leaderId))fail(400,'이름·장소·대표를 확인해 주세요.')
+   for(const point of [next.plan.meetingPoint,next.plan.secondPromise?.meetingPoint,next.plan.thirdPromise?.meetingPoint]){
+   if(point!==undefined&&(!point||!Number.isFinite(point.lat)||!Number.isFinite(point.lon)||Math.abs(point.lat)>85.05112878||Math.abs(point.lon)>180||typeof point.label!=='string'||point.label.length>300))fail(400,'지도에서 선택한 위치를 확인해 주세요.')}
    const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
    if(prev.plan.leaderId!==u.id){
     if(next.plan.members.length!==prev.plan.members.length)fail(403,'구성원은 대표만 관리할 수 있어요.')

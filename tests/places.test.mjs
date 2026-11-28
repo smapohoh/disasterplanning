@@ -1,0 +1,12 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+const dir=await mkdtemp(join(tmpdir(),'kokode-places-'));process.env.MOIDA_DB=join(dir,'test.sqlite')
+const {initialize,closeDatabase}=await import('../server/database.mjs');const {searchPlaces,reversePlace}=await import('../server/places.mjs');await initialize()
+try{
+ await test('place lookup validates queries, caches searches and enforces a shared request limit',async()=>{let calls=0;const fetcher=async(url,options)=>{calls++;assert.equal(url.searchParams.get('q'),'서울숲');assert.match(options.headers['User-Agent'],/KOKODE/);return {ok:true,json:async()=>[{lat:'37.54',lon:'127.04',name:'서울숲',display_name:'서울숲, 서울'}, {lat:'invalid',lon:'1',display_name:'잘못된 결과'}]}};assert.equal((await searchPlaces('서울숲',{fetcher,now:10000})).length,1);assert.equal((await searchPlaces('서울숲',{fetcher,now:10001}))[0].name,'서울숲');assert.equal(calls,1);await assert.rejects(()=>searchPlaces('다른 장소',{fetcher,now:10002}),e=>e.status===429);await assert.rejects(()=>searchPlaces('a',{fetcher,now:20000}),e=>e.status===400);assert.equal(calls,1)})
+ await test('lookup failures surface errors and empty results stay empty',async()=>{await assert.rejects(()=>searchPlaces('연결 실패',{fetcher:async()=>{throw Error('offline')},now:30000}),e=>e.status===503);assert.deepEqual(await searchPlaces('없는 장소',{fetcher:async()=>({ok:true,json:async()=>[]}),now:40000}),[])})
+ await test('reverse lookup preserves the pin, caches results and shares the search rate limit',async()=>{let calls=0;const fetcher=async url=>{calls++;assert.equal(url.pathname,'/reverse');return {ok:true,json:async()=>({lat:'38',lon:'128',display_name:'서울시 중구 세종대로',name:'서울시청'})}};const place=await reversePlace('37.5665','126.978',{fetcher,now:50000});assert.equal(place.lat,37.5665);assert.equal(place.lon,126.978);assert.equal(place.label,'서울시 중구 세종대로');assert.deepEqual(await reversePlace('37.5665','126.978',{fetcher,now:50001}),place);assert.equal(calls,1);await assert.rejects(()=>searchPlaces('다른 위치',{fetcher,now:50002}),e=>e.status===429);await assert.rejects(()=>reversePlace(null,'127',{fetcher}),e=>e.status===400);await assert.rejects(()=>reversePlace('91','127',{fetcher}),e=>e.status===400);await assert.rejects(()=>reversePlace('37','127',{fetcher:async()=>({ok:true,json:async()=>({error:'Unable to geocode'})}),now:60000}),e=>e.status===404)})
+}finally{closeDatabase();await rm(dir,{recursive:true,force:true})}
