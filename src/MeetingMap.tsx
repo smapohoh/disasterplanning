@@ -39,7 +39,6 @@ export function MeetingMap({query,searchInput,point,readOnly=false,onSelect,sear
  function pick(x:number,y:number){if(readOnly||tileError)return;const p=mapCoordinate(c.x+x-size.width/2,c.y+y-size.height/2,zoom);setAddressError('');setAddressBusy(true);setPin(p);onSelect({...p,label:'지도에서 직접 선택한 위치'},'지도에서 선택한 만남 장소')}
  return <div className="meeting-map-block">
   {(searchInput||!readOnly)&&<div className="meeting-search-row">{searchInput}{!readOnly&&<Button type="button" variant="secondary" disabled={busy} aria-busy={busy} onClick={find}><Search/>{busy?'검색 중…':'검색'}</Button>}</div>}
-  {!readOnly&&<><p className="muted meeting-map-help">장소 이름·주소를 입력하고 검색해 주세요. 검색어와 핀으로 선택한 좌표는 OpenStreetMap 장소 검색 서비스에 전송돼요.</p></>}
   {error&&<p className="error" role="alert">{error}</p>}
   {results.length>1&&<div className="meeting-search-results"><p role="status">검색 결과 {results.length}개 · 만날 장소를 선택해 주세요.</p>{results.map((p,i)=><Button type="button" variant="outline" key={`${p.lat}-${p.lon}-${i}`} onClick={()=>choose(p)}><MapPin/><span><strong>{p.name}</strong><small>{p.label}</small></span></Button>)}</div>}
   {point&&<div className="meeting-selected" role="status"><MapPin size={18}/><div><strong className="meeting-selected-label">선택한 주소</strong><span>{addressBusy?'주소를 찾는 중…':point.label}</span>{addressError&&<p className="error">{addressError}</p>}<small>위도 {point.lat.toFixed(5)} · 경도 {point.lon.toFixed(5)}</small></div></div>}
