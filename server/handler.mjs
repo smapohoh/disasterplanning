@@ -1,3 +1,4 @@
+import {sampleFamily} from './sample-family.mjs'
 import {randomBytes,randomUUID,scryptSync,timingSafeEqual,createHash} from 'node:crypto'
 import {usesSupabase,supabaseUser} from './supabase-auth.mjs'
 import {prepareImport} from './import-plan.mjs'
@@ -42,6 +43,17 @@ async function handle(req,res){res.setHeader('Cache-Control','no-store');res.set
  if(path[1]==='groups'&&!path[2]){
   if(method==='GET')return send({createdCount:(await db.prepare('SELECT COUNT(*) AS n FROM groups_data WHERE created_by=?').get(u.id)).n,groups:(await db.prepare('SELECT g.* FROM groups_data g JOIN memberships m ON g.id=m.group_id WHERE m.user_id=? ORDER BY g.rowid DESC').all(u.id)).map(g=>({id:g.id,name:g.name,count:JSON.parse(g.document).plan.members.length,leader:JSON.parse(g.document).plan.leaderId===u.id}))})
   if(method==='POST'){if((await db.prepare('SELECT COUNT(*) AS n FROM groups_data WHERE created_by=?').get(u.id)).n>=3)fail(409,'그룹은 계정당 최대 3개까지 만들 수 있어요.');const name=clean(b.name,40),place=clean(b.place,40);if(!name||!place)fail(400,'그룹 이름과 평소 장소를 입력해 주세요.');const id=randomUUID(),doc={plan:{leaderId:u.id,meeting:'만남 장소를 정해 주세요',address:'',backup:'',offline:'연락이 안 될 때의 약속을 함께 정해 주세요',revision:1,members:[{id:u.id,name:u.name,place,action:'',need:''}]},confirmed:{},phase:'ready'};(await db.prepare('INSERT INTO groups_data(id,name,document,version,created_by) VALUES(?,?,?,1,?)').run(id,name,JSON.stringify(doc),u.id));(await db.prepare('INSERT INTO memberships VALUES(?,?)').run(id,u.id));return send({id,name,document:doc,version:1},201)}
+ }
+ if(path[1]==='groups'&&path[2]==='sample-family'&&method==='POST'){
+  const source='kokode-test-family-v1'
+  const previous=await db.prepare('SELECT group_id FROM imported_groups WHERE owner_id=? AND source_id=?').get(u.id,source)
+  if(previous)return send({...await groupFor(previous.group_id,u.id),alreadyImported:true})
+  if((await db.prepare('SELECT COUNT(*) AS n FROM groups_data WHERE created_by=?').get(u.id)).n>=3)fail(409,'그룹은 최대 3개까지 만들 수 있어요. 테스트 그룹을 만들 여유가 없어요.')
+  const g=sampleFamily(u,randomUUID())
+  await db.prepare('INSERT INTO groups_data(id,name,document,version,created_by) VALUES(?,?,?,1,?)').run(g.id,g.name,JSON.stringify(g.document),u.id)
+  await db.prepare('INSERT INTO memberships VALUES(?,?)').run(g.id,u.id)
+  await db.prepare('INSERT INTO imported_groups VALUES(?,?,?)').run(u.id,source,g.id)
+  return send(g,201)
  }
  if(path[1]==='groups'&&path[2]==='import'&&method==='POST'){
   const data=prepareImport(b,u)
